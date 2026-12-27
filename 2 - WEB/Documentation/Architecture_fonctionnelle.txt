@@ -1,0 +1,477 @@
+BATAILLE NAVALE WEB — ARCHITECTURE FONCTIONNELLE
+================================================================================
+
+1. VUE D'ENSEMBLE
+================================================================================
+
+Bataille Navale Web est un jeu de stratégie sur deux grilles carrées, opposant un joueur à une intelligence
+artificielle locale. L'application comprend un écran de configuration et un écran de jeu. Le placement
+manuel et les résultats de fin de partie sont intégrés à l'écran de jeu.
+
+Le serveur Node.js fournit les fichiers statiques et le réglage de diagnostic. Toute la logique du jeu
+s'exécute dans le navigateur, sans framework, base de données, serveur de calcul IA ni dépendance externe.
+
++-----------------------+---------------------------+-------------------------------------------------------+
+| Domaine               | Contrainte                | Réalisation                                            |
++-----------------------+---------------------------+-------------------------------------------------------+
+| Grille                | 1 à 63 cases par côté     | Taille initiale 10 ; dimension réglable.                |
+| Flotte                | Longueurs calculées       | Grille 10 x 10 : 4 bateaux de tailles 5, 4, 4 et 3.      |
+| Placement             | Automatique ou manuel    | Horizontal/vertical, sans chevauchement.                |
+| Alternance            | Un tir joueur puis IA     | Réponse cible 100 ms, calcul compris.                   |
+| IA                    | Recherche et poursuite   | Mémoire de plusieurs bateaux touchés non coulés.        |
+| Interface             | Frutiger Aero            | HTML, CSS, cellules DOM et modales intégrées.           |
+| Persistance           | Préférences locales       | localStorage ; la partie en cours reste en mémoire.     |
+| Serveur               | HTTP Node.js natif       | Port 4511 ; route /api/config et ressources statiques.  |
++-----------------------+---------------------------+-------------------------------------------------------+
+
+Le ratio d'occupation de 17 % correspond à un budget cible utilisé pour calculer les longueurs, et non à
+un taux d'occupation garanti. Une grille de taille 1 comporte un bateau d'une case dans chaque flotte.
+
+Les tirs manqués sont mémorisés et les cases déjà jouées ne peuvent plus être visées. Les cellules des
+grilles sont réutilisées. Un tir ne modifie que les états visuels réellement changés ; un bateau déjà
+coulé n'est pas animé à nouveau. Les animations CSS d'impact (400 ms) et de naufrage (800 ms) ne bloquent
+pas la logique d'alternance. L'échéance IA de 100 ms n'est pas une garantie de temps réel du navigateur.
+
+2. ARCHITECTURE TECHNIQUE
+================================================================================
+
+2.1 Stack technique et arborescence
+--------------------------------------------------------------------------------
+
++-----------------------+-----------------------------------------------------------------------------------+
+| Composant             | Technologie et responsabilité                                                     |
++-----------------------+-----------------------------------------------------------------------------------+
+| Document              | HTML5 : configuration, grilles, panneau de contrôle et ressources.                 |
+| Présentation          | CSS3 : panneaux translucides, boutons, dégradés, cellules, modales, animations.     |
+| Interface et domaine  | JavaScript natif : événements DOM, placement, tirs, IA, rendu et préférences.       |
+| Stockage              | localStorage du navigateur pour les réglages ; objets et tableaux pour la partie.  |
+| Serveur               | Node.js : modules intégrés http, fs et path ; lecture des ressources statiques.     |
+| Lancement             | Makefile du projet Web : cible run, exécution de node server.js.                    |
++-----------------------+-----------------------------------------------------------------------------------+
+
+2 - WEB/
+  |
+  +-- assets/
+  |     +-- index.html                    Structure des deux écrans
+  |     +-- styles.css                    Esthétique Frutiger Aero, états et animations
+  |     +-- app.js                        Modèle, contrôle de jeu, IA, DOM et préférences
+  |     +-- favicon.ico                   Icône du jeu
+  +-- server.js                           Serveur HTTP et seule route de configuration
+  +-- Makefile                            Cible run
+  +-- Reflexion/
+  |     +-- Reflexion_creation_projet_web.txt
+  +-- Documentation/
+        +-- Architecture_fonctionnelle.txt
+
+L'archive de mise à jour contient uniquement assets/app.js et ce document. Les autres fichiers de la
+version Web d'origine ne sont ni remplacés ni inclus dans ce lot.
+
+2.2 Graphe des composants
+--------------------------------------------------------------------------------
+
+    +----------------------+  HTTP GET /, ressources, /api/config  +----------------------+
+    | Serveur Node.js      |<-------------------------------------->| Navigateur           |
+    | server.js            |                                       | index.html           |
+    | port 4511            |                                       +-----------+----------+
+    +----------+-----------+                                                   |
+               |                                                               v
+               v                                                    +----------------------+
+    +----------------------+                                        | app.js               |
+    | assets/              |                                        | Contrôle du jeu      |
+    | Fichiers statiques   |                                        +---+------+-------+---+
+    +----------------------+                                            |      |       |
+                                                                         |      |       v
+                                                                         |      |  +------------+
+                                                                         |      |  | localStorage|
+                                                                         |      |  +------------+
+                                                                         |      v
+                                                                         |  +-------------------+
+                                                                         |  | Modèle et IA       |
+                                                                         |  | Grilles, flottes   |
+                                                                         |  +-------------------+
+                                                                         v
+                                                                   +----------------------+
+                                                                   | DOM et styles.css    |
+                                                                   | États et animations  |
+                                                                   +----------------------+
+
+Le point d'entrée de app.js est main(), invoqué par l'événement DOMContentLoaded. initialiserApplication()
+charge la configuration, les préférences et les écouteurs. Le serveur ne reçoit pas les tirs du joueur ;
+il ne connaît aucun état de partie.
+
+2.3 Fonctions et responsabilités
+--------------------------------------------------------------------------------
+
++-----------------------+-----------------------------------------------------------------------------------+
+| Domaine               | Fonctions principales                                                             |
++-----------------------+-----------------------------------------------------------------------------------+
+| Initialisation        | initialiserApplication, lancerPartieDepuisMenu, demarrerNouvellePartie.              |
+| Dimensions et flotte  | initialiserGrilleVide, calculerTailleCase, calculerBateauxSelonGrille.               |
+| Placement             | demarrerPhasePlacement, gererClicPlacement, placerBateauManuel, finirPhasePlacement.  |
+| Tirs et naufrages     | effectuerTir, calculerTirSurGrille, verifierBateauCoule, marquerBateauCoule.            |
+| Réponse IA            | tourIA, preparerTirIA, planifierReponseIA, terminerTourIA.                           |
+| Ciblage IA            | iaChoisirCase, iaChoisirCasePoncage, iaChoisirCaseRecherche, iaMettreAJourEtat.        |
+| Rendu DOM             | rendreGrille, mettreAJourCases, appliquerClasseEtat, initialiserEcouteursCase.       |
+| Préférences           | chargerPreferences, sauvegarderPreferences, lirePreferencesPourSauvegarde.          |
+| Navigation et fin     | verifierFinPartie, afficherModaleFinPartie, retourMenu, fermerModaleEtRelancer.      |
++-----------------------+-----------------------------------------------------------------------------------+
+
+3. STRUCTURES DE DONNEES — DIAGRAMMES DE CLASSES ET OBJETS JSON
+================================================================================
+
+Le JavaScript utilise des tableaux, objets et variables de module, sans classes métier instanciées. Les
+encadrés décrivent les types effectifs des objets utilisés ; ce ne sont pas de nouvelles classes.
+
++-----------------------------------------+        +-----------------------------------------+
+| Etat de partie (variables de module)    |        | Coordonnées                             |
++-----------------------------------------+        +-----------------------------------------+
+| tailleGrille : number                   |        | ligne : number                          |
+| placementAutomatique : boolean          |        | colonne : number                        |
+| partieEnCours : boolean                 |        +-----------------------------------------+
+| phasePlacement : boolean                |                             ^
+| grilleJoueur : tableau 2D               |                             |
+| grilleAdversaire : tableau 2D           |        +--------------------+--------------------+
+| bateauxJoueur : Bateau[]                +------->| Bateau (objet)                           |
+| bateauxAdversaire : Bateau[]            |        +-----------------------------------------+
+| minuterieTourIA : identifiant ou null   |        | cases : Coordonnées[]                    |
+| modeTriche : boolean                    |        | coule : boolean                          |
++-----------------------------------------+        +-----------------------------------------+
+             |
+             v
++-----------------------------------------+        +-----------------------------------------+
+| Etat de placement                       |        | Réponse préparée par l'IA               |
++-----------------------------------------+        +-----------------------------------------+
+| bateauxAplacer : number[]               |        | resultat : number                       |
+| indexBateauActuel : number              |        | casesModifiees : Coordonnées[]          |
+| orientationHorizontale : boolean        |        +-----------------------------------------+
+| derniereSurvolLigne : number            |
+| derniereSurvolColonne : number          |        +-----------------------------------------+
++-----------------------------------------+        | Etat de l'IA (variables de module)      |
+                                                   +-----------------------------------------+
+                                                   | iaMode : number                         |
+                                                   | iaCasesTouchees : Coordonnées[]         |
+                                                   | iaIndexDiagonale : number                |
+                                                   | iaIndexSequentiel : number               |
+                                                   +-----------------------------------------+
+
+3.1 Valeurs de la grille
+--------------------------------------------------------------------------------
+
++-----------------------+---------+-------------------------------------------------------------------------+
+| Constante             | Valeur  | Signification                                                           |
++-----------------------+---------+-------------------------------------------------------------------------+
+| ETAT_VIDE             | -1      | Case vide et jamais visée                                               |
+| ETAT_EAU              | 0       | Tir manqué, enregistré                                                  |
+| ETAT_TOUCHE           | 1       | Case d'un bateau touché non coulé                                       |
+| ETAT_COULE            | 2       | Case d'un bateau coulé                                                  |
+| ETAT_BATEAU           | "B"     | Case de bateau non touchée                                              |
++-----------------------+---------+-------------------------------------------------------------------------+
+
+Une grille est un tableau de tailleGrille lignes, chacune constituée de tailleGrille valeurs. Les
+coordonnées sont indexées à partir de zéro. Un bateau contient une liste de cases contiguës et un indicateur
+coule. La liste de cases associe la flotte à la matrice, sans identifiant de bateau supplémentaire.
+
+Exemple de structure représentant un bateau horizontal de deux cases :
+
+    {
+        "cases": [
+            {"ligne": 2, "colonne": 3},
+            {"ligne": 2, "colonne": 4}
+        ],
+        "coule": false
+    }
+
+3.2 Préférences, configuration serveur et état IA
+--------------------------------------------------------------------------------
+
+Clé de stockage : bataille_navale (localStorage). Seules les préférences sont persistantes.
+
+    {
+        "tailleGrille": 10,
+        "placementAutomatique": true
+    }
+
+La sauvegarde lit l'objet existant et réécrit les deux propriétés gérées par le jeu, en conservant
+les autres clés. Le modèle d'une partie, ses tirs et les impacts IA ne sont pas sauvegardés.
+
+Configuration HTTP, retournée par GET /api/config :
+
+    {
+        "triche": false
+    }
+
+MODE_RECHERCHE = 0 : damier puis parcours séquentiel. MODE_PONCAGE = 1 : poursuite des impacts connus.
+L'ordre de direction est droite, bas, gauche, haut. Les curseurs de recherche évitent de reprendre
+systématiquement le parcours depuis la première case.
+
+4. SCHEMAS D'ACTIVITE
+================================================================================
+
+4.1 Configuration, création des flottes et placement
+--------------------------------------------------------------------------------
+
+        +----------------------------+
+        | Afficher la configuration  |
+        +-------------+--------------+
+                      |
+                      v
+        +----------------------------+
+        | Lire la taille et le mode  |
+        | Borner la taille à [1,63]  |
+        +-------------+--------------+
+                      |
+                      v
+        +----------------------------+
+        | Créer deux matrices vides  |
+        | Calculer les longueurs     |
+        +-------------+--------------+
+                      |
+        +-------------+--------------+
+        | Taille 1 ou mode auto ?    |
+        +-------+----------------+---+
+                | oui            | non
+                v                v
+        +---------------+   +--------------------------+
+        | Placer flotte |   | Survol et rotation R     |<-----------------+
+        | du joueur     |   | Clic de validation       |                  |
+        +-------+-------+   +------------+-------------+                  |
+                |                        |                                |
+                |                        v                                |
+                |            +------------------------+ non              |
+                |            | Position valide ?      +------------------+
+                |            +-----------+------------+
+                |                        | oui
+                |                        v
+                |            +------------------------+ non
+                |            | Dernier bateau placé ? +------------------+
+                |            +-----------+------------+
+                |                        | oui
+                +-------------+----------+
+                              v
+                   +-------------------------+
+                   | Générer flotte adverse  |
+                   | Réinitialiser l'IA      |
+                   +------------+------------+
+                                v
+                   +-------------------------+
+                   | Combat                  |
+                   +-------------------------+
+
+Le placement automatique tire une orientation et une position aléatoire, puis vérifie les bornes et
+l'absence de chevauchement. Le placement manuel affiche l'aperçu valide ou invalide et actualise l'inventaire
+des bateaux restants. Les bateaux peuvent se toucher sans se superposer.
+
+4.2 Combat, alternance et fin de partie
+--------------------------------------------------------------------------------
+
+     +-------------------------+
+     | Attente du tir joueur   |<----------------------------------------------------------+
+     +-------------+-----------+                                                           |
+                   |                                                                       |
+                   v                                                                       |
+     +-------------------------+  non                                                      |
+     | Partie active et case   +-----------------------------------------------------------+
+     | libre, pas de minuterie?|
+     +-------------+-----------+
+                   | oui
+                   v
+     +-------------------------+
+     | Calculer le tir joueur  |
+     | et les cases modifiées  |
+     +-------------+-----------+
+                   |
+                   v
+     +-------------------------+  oui    +-------------------------+
+     | Flotte adverse coulée ? +-------->| Gagné ; arrêter la partie|
+     +-------------+-----------+         +-------------------------+
+                   | non
+                   v
+     +-------------------------+
+     | Choisir le tir IA       |
+     | et calculer son résultat|
+     +-------------+-----------+
+                   |
+                   v
+     +-------------------------+
+     | Planifier la réponse    |
+     | délai restant sur 100 ms|
+     +-------------+-----------+
+                   |
+                   v
+     +-------------------------+
+     | Présenter le résultat   |
+     | et libérer la minuterie |
+     +-------------+-----------+
+                   |
+                   v
+     +-------------------------+  oui    +-------------------------+
+     | Flotte joueur coulée ?  +-------->| Perdu ; arrêter la partie|
+     +-------------+-----------+         +-------------------------+
+                   | non
+                   +-----------------------------------------------------------------------+
+
+OK ou Entrée sur la modale relance une partie avec la configuration courante. La croix ou Échap ferme
+la modale sans relancer. Nouvelle partie revient au menu et annule une réponse IA en attente.
+
+4.3 Recherche d'une cible IA
+--------------------------------------------------------------------------------
+
+      +--------------------------+
+      | Impacts non résolus ?    |
+      +-------+--------------+---+
+              | oui          | non
+              v              |
+      +----------------------+   |
+      | Choisir le premier   |   |
+      | impact exploitable   |   |
+      +----------+-----------+   |
+                 |               |
+                 v               v
+      +----------------------+   +--------------------------------+
+      | Évaluer les quatre   |   | Recherche sur le damier pair   |
+      | prolongements        |   | depuis iaIndexDiagonale         |
+      +----------+-----------+   +---------------+----------------+
+                 |                                |
+      +----------+-----------+       +------------+----------------+
+      | Cible libre trouvée? +--non->| Case libre sur le damier ?   |
+      +----------+-----------+       +-------+-----------------+---+
+                 | oui                       | oui             | non
+                 |                           |                 v
+                 |                           |      +---------------------+
+                 |                           |      | Parcours séquentiel |
+                 |                           |      +----------+----------+
+                 +-------------+-------------+-----------------+
+                               v
+                      +------------------+
+                      | Tir puis mémoire |
+                      +------------------+
+
+Chaque rayon traverse uniquement les impacts TOUCHE contigus. La case suivante est candidat si elle
+est encore non visée et dans la grille. Le score est le nombre d'impacts alignés des deux côtés.
+L'égalité respecte l'ordre droite, bas, gauche, haut. Au naufrage, les impacts qui ne sont plus TOUCHE
+sont retirés ; les autres restent mémorisés. Le choix de la case ne distingue pas BATEAU de VIDE.
+
+5. SCHEMAS DE SEQUENCE
+================================================================================
+
+5.1 Chargement du jeu et configuration
+--------------------------------------------------------------------------------
+
+    +---------+       +--------------+      +------------+      +---------------------+
+    | Client  |       | server.js    |      | app.js     |      | localStorage        |
+    +----+----+       +------+-------+      +-----+------+      +----------+----------+
+         | GET /            |                       |                      |
+         +----------------->|                       |                      |
+         |<-----------------+ index.html            |                      |
+         | GET /styles.css, /app.js, /favicon.ico   |                      |
+         +----------------->|                       |                      |
+         |<-----------------+ ressources statiques  |                      |
+         | DOMContentLoaded                         |                      |
+         +----------------------------------------->|                      |
+         |                    GET /api/config       |                      |
+         |                  |<----------------------+                      |
+         |                  +---------------------->| JSON triche          |
+         |                                          | lire préférences     |
+         |                                          +--------------------->|
+         |                                          |<---------------------+
+         |<-----------------------------------------+ menu et écouteurs    |
+
+La requête de configuration est asynchrone. Les préférences et les écouteurs sont initialisés sans
+attendre sa réponse. En cas d'échec de cette requête, l'erreur est journalisée ; le mode triche reste
+désactivé par défaut.
+
+5.2 Tir, mise à jour du modèle et réponse différée
+--------------------------------------------------------------------------------
+
+    +---------+   +----------------+  +----------------+  +----------------+   +----------------+
+    | Joueur  |   | Controleur JS  |  | Grilles/flottes|  | IA locale      |   | DOM/CSS        |
+    +----+----+   +-------+--------+  +--------+-------+  +--------+-------+   +--------+-------+
+         | clic          |                    |                   |                    |
+         +-------------->| verifierTirJoueur |                   |                    |
+         |               | calculerTirSurGrille                   |                    |
+         |               +------------------->|                   |                    |
+         |               |<-------------------+ résultat          |                    |
+         |               | mettreAJourCases                                            |
+         |               +------------------------------------------------------------>|
+         |               | verifierFinPartie                       |                    |
+         |               | si partie active : iaChoisirCase       |                    |
+         |               +--------------------------------------->|                    |
+         |               |<---------------------------------------+ cible              |
+         |               | preparerTirIA      |                   |                    |
+         |               +------------------->|                   |                    |
+         |               |<-------------------+ résultat          |                    |
+         |               +--------------------------------------->| mémoriser          |
+         |               | planifierReponseIA : max(0,100 - calcul écoulé)              |
+         |               |                                                              |
+         |               | terminerTourIA : mettreAJourCases                            |
+         |               +------------------------------------------------------------>|
+         |               | vérifier la fin et libérer le tour                           |
+
+Si le joueur gagne lors de son propre tir, l'IA ne répond pas. Une nouvelle partie ou le retour au menu
+annule le rappel asynchrone. La durée totale réelle est journalisée avec performance.now().
+
+6. API REST — ROUTES GET ET POST
+================================================================================
+
++----------+--------------------+-------------------------+-----------------------------------------------+
+| Méthode  | Route              | Réponse                 | Fonction                                       |
++----------+--------------------+-------------------------+-----------------------------------------------+
+| GET      | /                  | HTML UTF-8             | Sert assets/index.html.                         |
+| GET      | /index.html        | HTML UTF-8             | Document principal.                             |
+| GET      | /styles.css        | CSS UTF-8              | Présentation et animations.                     |
+| GET      | /app.js            | JavaScript UTF-8       | Logique cliente.                                |
+| GET      | /favicon.ico       | Octet-stream           | Icône ; type générique du serveur existant.      |
+| GET      | /api/config        | JSON {"triche":bool}   | Configuration du mode triche.                   |
+| POST     | Aucune route dédiée| Non applicable         | Aucun transfert de coup ni sauvegarde serveur.  |
++----------+--------------------+-------------------------+-----------------------------------------------+
+
+Les routes statiques sont résolues dans le dossier assets/ par le serveur. Une ressource inexistante
+renvoie 404, une erreur de lecture 500. Le code historique du serveur route principalement selon
+l'URL et ne filtre pas explicitement les méthodes ; aucune API POST de jeu n'est implémentée.
+L'option --triche du serveur rend les bateaux ennemis visibles pour le débogage.
+
+Le serveur existant est destiné au développement local : la résolution des chemins et le contrôle
+des méthodes ne constituent pas une politique de sécurité complète. Le présent lot ne modifie pas server.js.
+
+7. FLUX DE DONNEES
+================================================================================
+
+     +------------------------+      +--------------------+      +---------------------------+
+     | Configuration HTML     |----->| localStorage       |----->| Préférences restaurées    |
+     +----------+-------------+      +--------------------+      +---------------------------+
+                |
+                v
+     +------------------------+      +--------------------+      +---------------------------+
+     | Contrôle de partie     |----->| Grilles et flottes |----->| Coordonnées modifiées     |
+     +----------+-------------+      +--------------------+      +------------+--------------+
+                |                                                             |
+                |                    +---------------------+                  v
+                +------------------->| Mémoire IA          |       +-------------------------+
+                                     | Impacts et curseurs |       | Éléments DOM existants  |
+                                     +---------------------+       | Classes CSS des cases   |
+                                                                   +------------+------------+
+                                                                                |
+                                                                                v
+                                                                   +-------------------------+
+                                                                   | Affichage et animations |
+                                                                   +-------------------------+
+
+7.1 Rendu incrémental
+--------------------------------------------------------------------------------
+
+rendreGrille() règle les dimensions CSS et réutilise les cellules existantes. Une grille de dimension
+différente est recréée, alors que les changements de phases synchronisent les états et les écouteurs.
+mettreAJourCases() utilise l'indice ligne * tailleGrille + colonne pour accéder à la cellule existante.
+appliquerClasseEtat() change seulement la classe dont la présence diffère de l'état attendu.
+
+Un tir dans l'eau ou touché transmet une coordonnée. Un naufrage transmet les coordonnées de toutes les
+cases du bateau nouvellement coulé. Les cellules des autres bateaux ne sont pas modifiées. L'aperçu de
+placement est un état visuel distinct des états de tir.
+
+7.2 Contrôle de version
+--------------------------------------------------------------------------------
+
+app.js inclus : version Web IA 100 ms, avec titres de sections fonctionnels corrigés, sans changement
+du comportement depuis app(7).js. Syntaxe Node.js vérifiée. Le script d'audit officiel 36 vérifie les
+fonctions, Javadoc, sections et largeur de ligne ; le contrôle automatique des noms cryptiques n'a pas
+pu être exécuté faute du module pyenchant. Le serveur et les ressources d'origine ne sont pas modifiés.

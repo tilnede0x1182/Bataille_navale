@@ -23,7 +23,7 @@ const TAILLE_GRILLE_MAX = 63;
 */
 const TAILLE_MIN_BATEAU = 2;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Occupation de la grille, durée du tour et cases non touchées
 // ------------------------------------------------------------------------------
 
 /**
@@ -43,7 +43,7 @@ const ETAT_VIDE = -1;
 */
 const ETAT_EAU = 0;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// États des impacts et modes de ciblage
 // ------------------------------------------------------------------------------
 
 /**
@@ -63,7 +63,7 @@ const MODE_RECHERCHE = 0;
 */
 const MODE_PONCAGE = 1;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Ordre des directions et identifiants des grilles
 // ------------------------------------------------------------------------------
 
 /**
@@ -79,7 +79,7 @@ const ID_GRILLE_JOUEUR = "grille-joueur";
 */
 const ID_GRILLE_ADVERSE = "grille-adversaire";
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Identifiants des contrôles de configuration et du placement
 // ------------------------------------------------------------------------------
 
 /**
@@ -99,7 +99,7 @@ const ID_INPUT_TAILLE = "input-taille";
 */
 const ID_MENU_CONFIG = "menu-config";
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Zones de jeu et correspondance des états visuels
 // ------------------------------------------------------------------------------
 
 /**
@@ -130,7 +130,7 @@ const CLASSES_ETAT = new Map([
 */
 const CLASSE_PREVIEW = "case--preview";
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Aperçu invalide, modale et clé de préférences
 // ------------------------------------------------------------------------------
 
 /**
@@ -146,7 +146,7 @@ const SELECTEUR_MODALE = ".modale-overlay";
 */
 const CLE_PREFERENCES = "bataille_navale";
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Messages de tir et configuration courante
 // ------------------------------------------------------------------------------
 
 /**
@@ -166,7 +166,7 @@ let tailleGrille = TAILLE_GRILLE_DEFAUT;
 */
 let placementAutomatique = true;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Matrices de jeu et flottes des deux camps
 // ------------------------------------------------------------------------------
 
 /**
@@ -186,7 +186,7 @@ let bateauxJoueur = [];
 */
 let bateauxAdversaire = [];
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Phases de partie et liste des bateaux à placer
 // ------------------------------------------------------------------------------
 
 /**
@@ -206,7 +206,7 @@ let placementCaseDepart = null;
 */
 let bateauxAplacer = [];
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Bateau courant, orientation et dimensions des cellules
 // ------------------------------------------------------------------------------
 
 /**
@@ -226,7 +226,7 @@ let tailleCase = 40;
 */
 let derniereSurvolLigne = -1;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Coordonnée de survol et mode de ciblage IA
 // ------------------------------------------------------------------------------
 
 /**
@@ -238,7 +238,7 @@ let derniereSurvolColonne = -1;
 */
 let iaMode = MODE_RECHERCHE;
 // ------------------------------------------------------------------------------
-// Configuration et état - suite
+// Mémoire des impacts, curseurs de recherche et minuterie IA
 // ------------------------------------------------------------------------------
 
 /**
@@ -307,7 +307,7 @@ function creerElement(balise, classeCSS) {
 }
 
 // ------------------------------------------------------------------------------
-// DOM et journaux - suite
+// Message d'état, écouteurs et journal des préférences
 // ------------------------------------------------------------------------------
 
 /**
@@ -383,7 +383,7 @@ function coordonneesValides(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Grille et coordonnées - suite
+// Dimension des cellules et choix de la classe visuelle
 // ------------------------------------------------------------------------------
 
 /**
@@ -417,7 +417,7 @@ function obtenirClasseEtat(etat, conteneurId) {
 }
 
 // ------------------------------------------------------------------------------
-// Grille et coordonnées - suite
+// Application des états et branchement des événements des cellules
 // ------------------------------------------------------------------------------
 
 /**
@@ -456,7 +456,7 @@ function initialiserEcouteursCase(caseElement, conteneurId, cliquable) {
 }
 
 // ------------------------------------------------------------------------------
-// Grille et coordonnées - suite
+// Synchronisation de l'état et des interactions d'une cellule
 // ------------------------------------------------------------------------------
 
 /**
@@ -475,7 +475,7 @@ function actualiserCaseComplete(caseElement, etat, cliquable, conteneurId) {
 }
 
 // ------------------------------------------------------------------------------
-// Grille et coordonnées - suite
+// Création des cellules et remplissage d'une ligne
 // ------------------------------------------------------------------------------
 
 /**
@@ -516,7 +516,7 @@ function remplirLigneGrille(conteneur, conteneurId, grille, cliquable, ligne) {
 }
 
 // ------------------------------------------------------------------------------
-// Grille et coordonnées - suite
+// Actualisation ciblée des cellules modifiées
 // ------------------------------------------------------------------------------
 
 /**
@@ -580,7 +580,7 @@ function genererTaillesBateaux(nombreBateaux, tailleMax, tailleMin, casesOccupee
 }
 
 // ------------------------------------------------------------------------------
-// Placement et tailles - suite
+// Calcul de la flotte et coordonnées d'un bateau
 // ------------------------------------------------------------------------------
 
 /**
@@ -620,7 +620,7 @@ function construireCasesBateau(ligne, colonne, taille, horizontal) {
 }
 
 // ------------------------------------------------------------------------------
-// Placement et tailles - suite
+// Contrôle de placement et inscription du bateau dans la grille
 // ------------------------------------------------------------------------------
 
 /**
@@ -657,7 +657,7 @@ function marquerCasesBateau(grille, cases) {
 }
 
 // ------------------------------------------------------------------------------
-// Placement et tailles - suite
+// Choix aléatoire de la position et placement d'un bateau
 // ------------------------------------------------------------------------------
 
 /**
@@ -694,7 +694,7 @@ function placerUnBateau(grille, taille) {
 }
 
 // ------------------------------------------------------------------------------
-// Placement et tailles - suite
+// Placement automatique de la flotte et cas de grille unique
 // ------------------------------------------------------------------------------
 
 /**
@@ -767,7 +767,7 @@ function construireListeBateauxRestants(compteurParTaille) {
 }
 
 // ------------------------------------------------------------------------------
-// Prévisualisation et panneau - suite
+// Contenu du panneau et comptage par taille de bateau
 // ------------------------------------------------------------------------------
 
 /**
@@ -806,7 +806,7 @@ function compterBateauxParTaille(bateaux) {
 }
 
 // ------------------------------------------------------------------------------
-// Prévisualisation et panneau - suite
+// Suppression des classes d'aperçu
 // ------------------------------------------------------------------------------
 
 /**
@@ -818,7 +818,7 @@ function effacerClassePreview(caseElement) {
 }
 
 // ------------------------------------------------------------------------------
-// Prévisualisation et panneau - suite
+// Effacement, marquage et coordonnées de l'aperçu
 // ------------------------------------------------------------------------------
 
 /**
@@ -857,7 +857,7 @@ function construireCasesPreview(ligneDepart, colonneDepart, taille) {
 }
 
 // ------------------------------------------------------------------------------
-// Prévisualisation et panneau - suite
+// Consigne et visibilité du panneau des bateaux restants
 // ------------------------------------------------------------------------------
 
 /**
@@ -933,7 +933,7 @@ function trouverBateau(bateaux, ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// État des bateaux - suite
+// Détection de tous les impacts sur un bateau
 // ------------------------------------------------------------------------------
 
 /**
@@ -955,7 +955,7 @@ function verifierToutTouche(bateau, grille) {
 }
 
 // ------------------------------------------------------------------------------
-// État des bateaux - suite
+// Identification du naufrage dans les deux flottes
 // ------------------------------------------------------------------------------
 
 /**
@@ -1000,7 +1000,7 @@ function verifierBateauCouleAdversaire(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// État des bateaux - suite
+// Marquage du naufrage et liste des cellules modifiées
 // ------------------------------------------------------------------------------
 
 /**
@@ -1036,7 +1036,7 @@ function obtenirCasesTir(bateaux, ligne, colonne, resultat) {
 }
 
 // ------------------------------------------------------------------------------
-// État des bateaux - suite
+// Vérification de la destruction de la flotte
 // ------------------------------------------------------------------------------
 
 /**
@@ -1080,7 +1080,7 @@ function iaCaseLibre(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Directions et recherche IA - suite
+// Recherche incrémentale sur le damier et les cases libres
 // ------------------------------------------------------------------------------
 
 /**
@@ -1121,7 +1121,7 @@ function iaTrouverPremiereCaseLibre() {
 }
 
 // ------------------------------------------------------------------------------
-// Directions et recherche IA - suite
+// Priorité au damier puis au parcours séquentiel
 // ------------------------------------------------------------------------------
 
 /**
@@ -1136,7 +1136,7 @@ function iaChoisirCaseRecherche() {
 }
 
 // ------------------------------------------------------------------------------
-// Directions et recherche IA - suite
+// Case adjacente, validité et direction inverse
 // ------------------------------------------------------------------------------
 
 /**
@@ -1228,7 +1228,7 @@ function retirerModale(modale) {
 }
 
 // ------------------------------------------------------------------------------
-// Modale et configuration - suite
+// Gestion des modales et visibilité des zones
 // ------------------------------------------------------------------------------
 
 /**
@@ -1272,7 +1272,7 @@ function basculerZoneJeu(afficher) {
 }
 
 // ------------------------------------------------------------------------------
-// Modale et configuration - suite
+// Lecture et application de la configuration du serveur
 // ------------------------------------------------------------------------------
 
 /**
@@ -1306,7 +1306,7 @@ function logErreurConfig(erreur) {
 }
 
 // ------------------------------------------------------------------------------
-// Modale et configuration - suite
+// Lecture des préférences avant modification
 // ------------------------------------------------------------------------------
 
 /**
@@ -1324,7 +1324,7 @@ function lirePreferencesPourSauvegarde() {
 }
 
 // ------------------------------------------------------------------------------
-// Modale et configuration - suite
+// Focus et sélection du champ de dimension
 // ------------------------------------------------------------------------------
 
 /**
@@ -1384,7 +1384,7 @@ function afficherPreview(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Rendu et placement - suite
+// Survol, rotation et initialisation du placement
 // ------------------------------------------------------------------------------
 
 /**
@@ -1426,7 +1426,7 @@ function initialiserBateauxAplacer() {
 }
 
 // ------------------------------------------------------------------------------
-// Rendu et placement - suite
+// Démarrage du placement automatique ou manuel
 // ------------------------------------------------------------------------------
 
 /**
@@ -1466,7 +1466,7 @@ function demarrerPhasePlacement() {
 }
 
 // ------------------------------------------------------------------------------
-// Rendu et placement - suite
+// Validation du placement manuel et distribution du clic
 // ------------------------------------------------------------------------------
 
 /**
@@ -1508,7 +1508,7 @@ function gererClicPlacement(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Rendu et placement - suite
+// Transition du placement vers le combat
 // ------------------------------------------------------------------------------
 
 /**
@@ -1608,7 +1608,7 @@ function iaChoisirCibleDepuisImpact(caseOrigine) {
 }
 
 // ------------------------------------------------------------------------------
-// Tours de jeu - suite
+// Poursuite des impacts et choix du mode de recherche
 // ------------------------------------------------------------------------------
 
 /**
@@ -1638,7 +1638,7 @@ function iaChoisirCase() {
 }
 
 // ------------------------------------------------------------------------------
-// Tours de jeu - suite
+// Conservation des impacts non résolus
 // ------------------------------------------------------------------------------
 
 /**
@@ -1654,7 +1654,7 @@ function iaMettreAJourEtat(resultat, caseTiree) {
 }
 
 // ------------------------------------------------------------------------------
-// Tours de jeu - suite
+// Calcul du résultat des tirs et message de l'IA
 // ------------------------------------------------------------------------------
 
 /**
@@ -1699,7 +1699,7 @@ function afficherMessageIA(resultat) {
 }
 
 // ------------------------------------------------------------------------------
-// Tours de jeu - suite
+// Présentation du résultat du tir joueur
 // ------------------------------------------------------------------------------
 
 /**
@@ -1757,7 +1757,7 @@ function fermerModaleEtRelancer() {
 }
 
 // ------------------------------------------------------------------------------
-// Navigation et préférences - suite
+// Fermeture de la modale, navigation et chargement de configuration
 // ------------------------------------------------------------------------------
 
 /**
@@ -1804,7 +1804,7 @@ function chargerConfig() {
 }
 
 // ------------------------------------------------------------------------------
-// Navigation et préférences - suite
+// Sauvegarde et restauration des préférences
 // ------------------------------------------------------------------------------
 
 /**
@@ -1940,7 +1940,7 @@ function effectuerTirIA(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Jouer et lancer - suite
+// Validation du tir joueur et déclenchement de la réponse IA
 // ------------------------------------------------------------------------------
 
 /**
@@ -1975,7 +1975,7 @@ function effectuerTir(ligne, colonne) {
 }
 
 // ------------------------------------------------------------------------------
-// Jouer et lancer - suite
+// Distribution du clic selon la phase de jeu
 // ------------------------------------------------------------------------------
 
 /**
@@ -2000,7 +2000,7 @@ function gererClicCase(evenement) {
 }
 
 // ------------------------------------------------------------------------------
-// Jouer et lancer - suite
+// Réinitialisation de la partie et lancement depuis le menu
 // ------------------------------------------------------------------------------
 
 /**
@@ -2041,7 +2041,7 @@ function lancerPartieDepuisMenu() {
 }
 
 // ------------------------------------------------------------------------------
-// Jouer et lancer - suite
+// Raccourcis clavier et branchement des écouteurs
 // ------------------------------------------------------------------------------
 
 /**
@@ -2082,7 +2082,7 @@ function initialiserEcouteurs() {
 }
 
 // ------------------------------------------------------------------------------
-// Jouer et lancer - suite
+// Initialisation de l'application
 // ------------------------------------------------------------------------------
 
 /**
