@@ -78,6 +78,10 @@ const ID_GRILLE_JOUEUR = "grille-joueur";
 	* Valeur partagée : grille-adversaire.
 */
 const ID_GRILLE_ADVERSE = "grille-adversaire";
+/**
+	* Classe signalant une grille disponible pour les interactions.
+*/
+const CLASSE_GRILLE_INTERACTIVE = "grille--interactive";
 // ------------------------------------------------------------------------------
 // Identifiants des contrôles de configuration et du placement
 // ------------------------------------------------------------------------------
@@ -1355,6 +1359,8 @@ function focusInputTaille() {
 function rendreGrille(conteneurId, grille, cliquable) {
 	log(`Rendu grille: ${conteneurId}`);
 	const conteneur = obtenirElement(conteneurId);
+	const interactionActive = cliquable && (conteneurId !== ID_GRILLE_ADVERSE || minuterieTourIA === null);
+	conteneur.classList.toggle(CLASSE_GRILLE_INTERACTIVE, interactionActive);
 	const tailleCSS = `repeat(${tailleGrille}, ${tailleCase}px)`;
 	if (conteneur.style.gridTemplateColumns !== tailleCSS) conteneur.style.gridTemplateColumns = tailleCSS;
 	if (conteneur.style.gridTemplateRows !== tailleCSS) conteneur.style.gridTemplateRows = tailleCSS;
@@ -1746,6 +1752,7 @@ function verifierFinPartie() {
 		partieEnCours = false;
 		afficherModaleFinPartie(true);
 	}
+	if (!partieEnCours) obtenirElement(ID_GRILLE_ADVERSE).classList.remove(CLASSE_GRILLE_INTERACTIVE);
 }
 
 /**
@@ -1864,6 +1871,7 @@ function terminerTourIA(tir, debutTour) {
 	minuterieTourIA = null;
 	if (!partieEnCours) return;
 	afficherTirIA(tir);
+	obtenirElement(ID_GRILLE_ADVERSE).classList.toggle(CLASSE_GRILLE_INTERACTIVE, partieEnCours);
 	log(`Durée totale du tour : ${(performance.now() - debutTour).toFixed(3)} ms`);
 }
 
@@ -1879,6 +1887,7 @@ function planifierReponseIA(tir, debutTour) {
 		return;
 	}
 	minuterieTourIA = setTimeout(terminerTourIA, tempsRestant, tir, debutTour);
+	obtenirElement(ID_GRILLE_ADVERSE).classList.remove(CLASSE_GRILLE_INTERACTIVE);
 }
 
 // ------------------------------------------------------------------------------
