@@ -326,3 +326,101 @@ Exemples :
 Afficher un panneau (en bas à gauche, style Frutiger Aero, fond rouge) montrant les bateaux restants à placer :
 - "N bateaux restants"
 - Détail par taille décroissante : "1 bateau de 5 cases", "2 bateaux de 3 cases", etc.
+
+___
+
+19. Correction des tirs manqués du joueur - 27-12-2026 12h11
+------------------------------------------------------------
+
+Fichier concerné : assets/app.js
+Fonction : calculerResultatTir(ligne, colonne)
+
+Constat : un tir manqué retournait ETAT_EAU (0), sans écrire cet état dans grilleAdversaire.
+La case conservait donc ETAT_VIDE (-1), restait visuellement intacte et pouvait être rejouée.
+
+Correction : avant de retourner ETAT_EAU, enregistrer cette valeur dans la case adverse visée.
+Le rendu existant applique alors la classe case--eau et le contrôle de effectuerTir refuse le prochain tir
+sur cette même case. Aucun nouvel état, aucune nouvelle fonction et aucune modification du calcul des flottes.
+
+Vérifications : syntaxe JavaScript valide (node --check) ; 8 tests fonctionnels réussis sur 8.
+Tests : résultat eau, mémorisation, autres cases intactes, classe visuelle, répétition rejetée,
+nouveau tir manqué avec tour IA, tir touché et bateau coulé.
+
+Contrôle de conformité du changement : fonction de 11 lignes de corps (13 avec déclaration et accolade finale),
+Javadoc existante, tabulations, noms explicites, constante ETAT_EAU réutilisée et largeur inférieure à 120
+colonnes. Une seule ligne de code ajoutée.
+
+Audit statique du fichier entier : 80 fonctions de niveau supérieur, 6 corps de fonction dépassent 15 lignes,
+7 lignes dépassent 120 colonnes (tabulation de 4 colonnes), 3 déclarations var, 10 intervalles de plus de
+50 lignes entre séparateurs. Ces écarts existaient avant la correction et n'ont pas augmenté.
+Le script officiel script_audit_code_36.py n'étant pas fourni, ce contrôle ne constitue pas un audit
+officiel complet. Aucun refactoring sans rapport avec le tir manqué n'a été effectué.
+
+___
+
+20. Rendu incrémental et norme 36
+---------------------------------
+
+- [x] Conserver les cases de la grille dans le DOM.
+    - Tir dans l'eau ou touché : modifier uniquement la case concernée.
+    - Bateau coulé : modifier uniquement les cases du bateau.
+    - Ne pas relancer les animations des bateaux déjà coulés.
+- [x] Remettre app.js à la norme 36.
+    - Fonctions de 15 lignes maximum, Javadoc, sections de 50 lignes maximum.
+    - Lignes de 120 colonnes maximum, variables globales réunies dans Données.
+    - Suppression de var, contrôle par le script officiel d'audit.
+- [x] Conserver les fonctionnalités du jeu.
+    - Tirs manqués mémorisés ; refus des tirs répétés.
+    - Placement, interface, taille des grilles et calcul des flottes inchangés.
+
+___
+
+21. IA procédurale : poursuite des bateaux touchés
+------------------------------------------------
+
+- [x] Prioriser les bateaux touchés jusqu'à leur naufrage.
+    - Prolonger les alignements d'impacts avant d'explorer les autres directions.
+    - Essayer l'extrémité opposée en cas d'obstacle ou de tir manqué.
+    - Rechercher de nouveaux bateaux uniquement lorsqu'aucune cible mémorisée n'est exploitable.
+
+- [x] Mémoriser plusieurs bateaux touchés simultanément.
+    - Conserver tous les impacts non coulés.
+    - Au naufrage, effacer uniquement les impacts du bateau coulé.
+    - Reprendre la poursuite des autres cibles ; ne pas exploiter les positions cachées.
+
+- [x] Vérifier le comportement.
+    - 31 tests fonctionnels réussis, dont les cas de deux et trois bateaux touchés.
+    - 185 flottes comparées avec la version originale, sans répétition des tirs.
+    - Sur 100 flottes de 10x10 : 48,26 tirs en moyenne contre 52,01 dans la version originale.
+
+Contrôles restant à effectuer :
+- [ ] Vérifier les animations dans un navigateur réel.
+- [ ] Automatiser le contrôle des noms avec pyenchant (indisponible).
+
+___
+
+22. Optimisation du temps de réponse de l'IA
+-------------------------------------------
+
+- [x] Fixer la durée totale cible du tour à 800 ms, calcul compris.
+    - Mesurer le temps réel du calcul avec performance.now().
+    - Attendre uniquement le temps restant : max(0, 800 - temps écoulé).
+    - Journaliser le temps de calcul et la durée totale réellement constatée.
+
+- [x] Garantir l'alternance durant l'attente.
+    - Ne pas accepter de nouveau tir avant la réponse de l'IA.
+    - Annuler la réponse différée en cas de retour au menu ou de redémarrage.
+    - Ne pas programmer de tir IA si le tir du joueur remporte la partie.
+
+- [x] Optimiser les calculs sans modifier la stratégie.
+    - Reprendre la recherche au dernier index examiné plutôt qu'au début de la grille.
+    - Calculer chaque prolongement d'impact une seule fois.
+    - Conserver l'ordre des cibles, les priorités et la mémoire des impacts.
+
+- [x] Vérifier l'absence de régression.
+    - 41 tests fonctionnels réussis (dont compensation du délai avec horloge simulée).
+    - Séquences de tirs strictement identiques sur 185 flottes.
+    - Grille 63x63 : vérifications de cases libres divisées par 182.
+    - Audit officiel 36 : aucun écart détecté sur les contrôles exécutés.
+    - Mesures Node.js avec DOM simulé : 799,783 ms sur 10x10 ; 798,792 ms sur 63x63.
+    - La temporisation vise 800 ms ; un navigateur occupé peut retarder l'affichage.
