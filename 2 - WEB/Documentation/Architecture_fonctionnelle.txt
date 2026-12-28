@@ -1,6 +1,45 @@
 BATAILLE NAVALE WEB — ARCHITECTURE FONCTIONNELLE
 ================================================================================
 
+SOMMAIRE
+================================================================================
+
+1. VUE D'ENSEMBLE ..................................................................................... ligne 43
+2. ARCHITECTURE TECHNIQUE ............................................................................. ligne 74
+  2.1 Stack technique et arborescence ................................................................. ligne 77
+  2.2 Graphe des composants .......................................................................... ligne 105
+  2.3 Fonctions et responsabilités ................................................................... ligne 143
+  2.4 Commandes et interactions ...................................................................... ligne 160
+    2.4.1 Commandes du terminal et accès à l'application ............................................. ligne 163
+    2.4.2 Commandes dans le navigateur ............................................................... ligne 185
+  2.5 Schémas de chaque écran et de chaque état visible .............................................. ligne 211
+    2.5.1 Menu Configuration — placement automatique ................................................. ligne 221
+    2.5.2 Menu Configuration — placement manuel ...................................................... ligne 249
+    2.5.3 Écran de placement manuel — aperçu valide .................................................. ligne 277
+    2.5.4 Écran de placement manuel — position invalide .............................................. ligne 313
+    2.5.5 Écran de combat — début de partie .......................................................... ligne 348
+    2.5.6 Écran de combat — tirs, impacts et attente du tour IA ...................................... ligne 380
+    2.5.7 Écran de combat — mode triche .............................................................. ligne 415
+    2.5.8 Écran de fin — modale de victoire .......................................................... ligne 447
+    2.5.9 Écran de fin — modale de défaite ........................................................... ligne 481
+    2.5.10 Écran de fin — modale fermée .............................................................. ligne 513
+  2.6 Disposition et règles de disponibilité des composants .......................................... ligne 545
+3. STRUCTURES DE DONNEES — DIAGRAMMES DE CLASSES ET OBJETS JSON ...................................... ligne 567
+  3.1 Valeurs de la grille ........................................................................... ligne 605
+  3.2 Préférences, configuration serveur et état IA .................................................. ligne 634
+4. SCHEMAS D'ACTIVITE ................................................................................ ligne 660
+  4.1 Configuration, création des flottes et placement ............................................... ligne 663
+  4.2 Combat, alternance et fin de partie ............................................................ ligne 737
+  4.3 Recherche d'une cible IA ....................................................................... ligne 789
+5. SCHEMAS DE SEQUENCE ............................................................................... ligne 827
+  5.1 Chargement du jeu et configuration ............................................................. ligne 830
+  5.2 Tir, mise à jour du modèle et réponse différée ................................................. ligne 859
+6. API REST — ROUTES GET ET POST ..................................................................... ligne 892
+7. FLUX DE DONNEES ................................................................................... ligne 919
+  7.1 Rendu incrémental .............................................................................. ligne 942
+  7.2 Disponibilité des interactions et survol ....................................................... ligne 954
+
+================================================================================
 1. VUE D'ENSEMBLE
 ================================================================================
 
@@ -11,18 +50,18 @@ manuel et les résultats de fin de partie sont intégrés à l'écran de jeu.
 Le serveur Node.js fournit les fichiers statiques et le réglage de diagnostic. Toute la logique du jeu
 s'exécute dans le navigateur, sans framework, base de données, serveur de calcul IA ni dépendance externe.
 
-+-----------------------+---------------------------+-------------------------------------------------------+
-| Domaine               | Contrainte                | Réalisation                                            |
-+-----------------------+---------------------------+-------------------------------------------------------+
-| Grille                | 1 à 63 cases par côté     | Taille initiale 10 ; dimension réglable.                |
-| Flotte                | Longueurs calculées       | Grille 10 x 10 : 4 bateaux de tailles 5, 4, 4 et 3.      |
-| Placement             | Automatique ou manuel    | Horizontal/vertical, sans chevauchement.                |
-| Alternance            | Un tir joueur puis IA     | Réponse cible 100 ms, calcul compris.                   |
-| IA                    | Recherche et poursuite   | Mémoire de plusieurs bateaux touchés non coulés.        |
-| Interface             | Frutiger Aero            | HTML, CSS, cellules DOM et modales intégrées.           |
-| Persistance           | Préférences locales       | localStorage ; la partie en cours reste en mémoire.     |
-| Serveur               | HTTP Node.js natif       | Port 4511 ; route /api/config et ressources statiques.  |
-+-----------------------+---------------------------+-------------------------------------------------------+
++-------------+------------------------+---------------------------------------------------------------------+
+| Domaine     | Contrainte             | Réalisation                                                         |
++-------------+------------------------+---------------------------------------------------------------------+
+| Grille      | 1 à 63 cases par côté  | Taille initiale 10 ; dimension réglable.                            |
+| Flotte      | Longueurs calculées    | Grille 10 x 10 : 4 bateaux de tailles 5, 4, 4 et 3.                 |
+| Placement   | Automatique ou manuel  | Horizontal/vertical, sans chevauchement.                            |
+| Alternance  | Un tir joueur puis IA  | Réponse cible 100 ms, calcul compris.                               |
+| IA          | Recherche et poursuite | Mémoire de plusieurs bateaux touchés non coulés.                    |
+| Interface   | Frutiger Aero          | HTML, CSS, cellules DOM et modales intégrées.                       |
+| Persistance | Préférences locales    | localStorage ; la partie en cours reste en mémoire.                 |
+| Serveur     | HTTP Node.js natif     | Port 4511 ; route /api/config et ressources statiques.              |
++-------------+------------------------+---------------------------------------------------------------------+
 
 Le ratio d'occupation de 17 % correspond à un budget cible utilisé pour calculer les longueurs, et non à
 un taux d'occupation garanti. Une grille de taille 1 comporte un bateau d'une case dans chaque flotte.
@@ -38,16 +77,16 @@ pas la logique d'alternance. L'échéance IA de 100 ms n'est pas une garantie de
 2.1 Stack technique et arborescence
 --------------------------------------------------------------------------------
 
-+-----------------------+-----------------------------------------------------------------------------------+
-| Composant             | Technologie et responsabilité                                                     |
-+-----------------------+-----------------------------------------------------------------------------------+
-| Document              | HTML5 : configuration, grilles, panneau de contrôle et ressources.                 |
-| Présentation          | CSS3 : panneaux translucides, boutons, dégradés, cellules, modales, animations.     |
-| Interface et domaine  | JavaScript natif : événements DOM, placement, tirs, IA, rendu et préférences.       |
-| Stockage              | localStorage du navigateur pour les réglages ; objets et tableaux pour la partie.  |
-| Serveur               | Node.js : modules intégrés http, fs et path ; lecture des ressources statiques.     |
-| Lancement             | Makefile du projet Web : cible run, exécution de node server.js.                    |
-+-----------------------+-----------------------------------------------------------------------------------+
++----------------------+-------------------------------------------------------------------------------------+
+| Composant            | Technologie et responsabilité                                                       |
++----------------------+-------------------------------------------------------------------------------------+
+| Document             | HTML5 : configuration, grilles, panneau de contrôle et ressources.                  |
+| Présentation         | CSS3 : panneaux translucides, boutons, dégradés, cellules, modales, animations.     |
+| Interface et domaine | JavaScript natif : événements DOM, placement, tirs, IA, rendu et préférences.       |
+| Stockage             | localStorage du navigateur pour les réglages ; objets et tableaux pour la partie.   |
+| Serveur              | Node.js : modules intégrés http, fs et path ; lecture des ressources statiques.     |
+| Lancement            | Makefile du projet Web : cible run, exécution de node server.js.                    |
++----------------------+-------------------------------------------------------------------------------------+
 
 2 - WEB/
   |
@@ -62,9 +101,6 @@ pas la logique d'alternance. L'échéance IA de 100 ms n'est pas une garantie de
   |     +-- Reflexion_creation_projet_web.txt
   +-- Documentation/
         +-- Architecture_fonctionnelle.txt
-
-L'archive de mise à jour contient uniquement assets/app.js et ce document. Les autres fichiers de la
-version Web d'origine ne sont ni remplacés ni inclus dans ce lot.
 
 2.2 Graphe des composants
 --------------------------------------------------------------------------------
@@ -99,22 +135,434 @@ Le point d'entrée de app.js est main(), invoqué par l'événement DOMContentLo
 charge la configuration, les préférences et les écouteurs. Le serveur ne reçoit pas les tirs du joueur ;
 il ne connaît aucun état de partie.
 
+Le point d'entrée de server.js est main(). analyserArguments() lit le mode triche et l'aide, puis
+demarrerServeur() crée et lance le serveur HTTP sur le port 4511. gererRequete() oriente les appels
+vers envoyerConfig() ou vers resoudreCheminFichier() et envoyerFichier(). Les types MIME sont
+déterminés par obtenirTypeMime(). Le serveur affiche les requêtes, les réponses et les erreurs.
+
 2.3 Fonctions et responsabilités
 --------------------------------------------------------------------------------
 
-+-----------------------+-----------------------------------------------------------------------------------+
-| Domaine               | Fonctions principales                                                             |
-+-----------------------+-----------------------------------------------------------------------------------+
-| Initialisation        | initialiserApplication, lancerPartieDepuisMenu, demarrerNouvellePartie.              |
-| Dimensions et flotte  | initialiserGrilleVide, calculerTailleCase, calculerBateauxSelonGrille.               |
-| Placement             | demarrerPhasePlacement, gererClicPlacement, placerBateauManuel, finirPhasePlacement.  |
-| Tirs et naufrages     | effectuerTir, calculerTirSurGrille, verifierBateauCoule, marquerBateauCoule.            |
-| Réponse IA            | tourIA, preparerTirIA, planifierReponseIA, terminerTourIA.                           |
-| Ciblage IA            | iaChoisirCase, iaChoisirCasePoncage, iaChoisirCaseRecherche, iaMettreAJourEtat.        |
-| Rendu DOM             | rendreGrille, mettreAJourCases, appliquerClasseEtat, initialiserEcouteursCase.       |
-| Préférences           | chargerPreferences, sauvegarderPreferences, lirePreferencesPourSauvegarde.          |
-| Navigation et fin     | verifierFinPartie, afficherModaleFinPartie, retourMenu, fermerModaleEtRelancer.      |
-+-----------------------+-----------------------------------------------------------------------------------+
++----------------------+--------------------------------------------------------------------------------------+
+| Domaine              | Fonctions principales                                                                |
++----------------------+--------------------------------------------------------------------------------------+
+| Initialisation       | initialiserApplication, lancerPartieDepuisMenu, demarrerNouvellePartie.              |
+| Dimensions et flotte | initialiserGrilleVide, calculerTailleCase, calculerBateauxSelonGrille.               |
+| Placement            | demarrerPhasePlacement, gererClicPlacement, placerBateauManuel, finirPhasePlacement. |
+| Tirs et naufrages    | effectuerTir, calculerTirSurGrille, verifierBateauCoule, marquerBateauCoule.         |
+| Réponse IA           | tourIA, preparerTirIA, planifierReponseIA, terminerTourIA.                           |
+| Ciblage IA           | iaChoisirCase, iaChoisirCasePoncage, iaChoisirCaseRecherche, iaMettreAJourEtat.      |
+| Rendu DOM            | rendreGrille, mettreAJourCases, appliquerClasseEtat, initialiserEcouteursCase.       |
+| Préférences          | chargerPreferences, sauvegarderPreferences, lirePreferencesPourSauvegarde.           |
+| Navigation et fin    | verifierFinPartie, afficherModaleFinPartie, retourMenu, fermerModaleEtRelancer.      |
++----------------------+--------------------------------------------------------------------------------------+
+
+2.4 Commandes et interactions
+--------------------------------------------------------------------------------
+
+2.4.1 Commandes du terminal et accès à l'application
+
+Prérequis : Node.js. GNU Make est nécessaire uniquement pour utiliser make run. Les commandes sont
+exécutées à la racine du projet Web, 2 - WEB/. Le serveur ne requiert ni installation de paquets,
+ni compilation, ni serveur de base de données.
+
++-------------------------+-------------------------+--------------------------------------------------------+
+| Commande                | Contexte                | Fonction                                               |
++-------------------------+-------------------------+--------------------------------------------------------+
+| make run                | Terminal, racine Web    | Démarre node server.js sur le port 4511.               |
+| node server.js          | Terminal, racine Web    | Démarre le serveur Node.js sans Make.                  |
+| node server.js --triche | Terminal, racine Web    | Démarre avec la flotte adverse visible.                |
+| node server.js -h       | Terminal, racine Web    | Affiche l’aide puis termine.                           |
+| node server.js --help   | Terminal, racine Web    | Affiche la même aide puis termine.                     |
+| Ctrl+C                  | Terminal, serveur actif | Interrompt le serveur lancé au premier plan.           |
+| http://localhost:4511/  | Navigateur              | Ouvre le menu Configuration.                           |
++-------------------------+-------------------------+--------------------------------------------------------+
+
+Le serveur utilise le port 4511, défini par PORT dans server.js. Le mode triche se choisit
+uniquement au lancement du processus. Il n'existe pas de bouton de triche dans le navigateur.
+Le fichier Makefile ne définit qu'une cible run ; il n'existe pas de cible install ou compile.
+
+2.4.2 Commandes dans le navigateur
+
++-----------------------------+-----------------------+------------------------------------------------------+
+| Commande / interaction      | Écran ou état         | Action                                               |
++-----------------------------+-----------------------+------------------------------------------------------+
+| Saisir un nombre            | Menu Configuration    | Dimension de 1 à 63, défaut 10.                      |
+| Flèches haut/bas du champ   | Champ numérique actif | Modifie la valeur via le contrôle natif.             |
+| Clic sur le switch ou label | Menu Configuration    | Active/désactive le placement automatique.           |
+| Clic Commencer la partie    | Menu Configuration    | Initialise et ouvre le jeu.                          |
+| Entrée                      | Menu Configuration    | Déclenche Commencer la partie.                       |
+| Survol d’une case joueur    | Placement manuel      | Affiche l’aperçu du bateau courant.                  |
+| Sortie du survol            | Placement manuel      | Efface l’aperçu.                                     |
+| R ou r                      | Placement manuel      | Inverse l’orientation et recalcule l’aperçu.         |
+| Clic sur une case joueur    | Placement manuel      | Valide la position ou signale son invalidité.        |
+| Clic sur une case adverse   | Combat, tour joueur   | Effectue un tir non répétable.                       |
+| Clic Nouvelle partie        | Jeu (hors modale)     | Revient à la configuration et annule le rappel IA.   |
+| Clic OK                     | Modale Gagné / Perdu  | Relance le jeu avec les paramètres actifs.           |
+| Entrée                      | Modale Gagné / Perdu  | Exécute la même action que OK.                       |
+| Clic sur la croix / Échap   | Modale Gagné / Perdu  | Ferme la modale sans réinitialiser la partie.        |
++-----------------------------+-----------------------+------------------------------------------------------+
+
+Les touches R et r sont uniquement prises en charge pour le placement manuel ; Entrée est traitée
+dans le menu de configuration et les modales ; Échap ferme uniquement une modale ouverte.
+Le jeu n'utilise pas de commandes de déplacement, de tir au clavier, de pause ni de menu dédié
+aux paramètres en cours de partie. Les contrôles natifs du navigateur restent ceux du HTML.
+
+2.5 Schémas de chaque écran et de chaque état visible
+--------------------------------------------------------------------------------
+
+Les schémas sont des représentations ASCII de la disposition des composants HTML, et non de nouveaux
+écrans à implémenter. Les cellules utilisent des symboles afin de représenter les styles CSS :
+[ ] case vide ou bateau adverse masqué ; [B] bateau intact visible ; [o] tir manqué ;
+[T] case touchée ; [C] case coulée ; [+] aperçu valide ; [!] aperçu invalide.
+Ces symboles ne sont pas des caractères réellement affichés dans les cases du jeu.
+Les exemples utilisent la dimension par défaut de 10 x 10, soit 100 cellules de chaque côté.
+
+2.5.1 Menu Configuration — placement automatique
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |                                                                                                            |
+    |                            +--------------------------------------------------+                            |
+    |                            |                  Configuration                   |                            |
+    |                            |                                                  |                            |
+    |                            |              Taille de la grille :               |                            |
+    |                            |                   +----------+                   |                            |
+    |                            |                   |   10  ^  |                   |                            |
+    |                            |                   |       v  |                   |                            |
+    |                            |                   +----------+                   |                            |
+    |                            |                                                  |                            |
+    |                            |           [   o] Placement automatique           |                            |
+    |                            |                                                  |                            |
+    |                            |             [ Commencer la partie ]              |                            |
+    |                            +--------------------------------------------------+                            |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Le champ numérique contient la taille de grille, 10 par défaut. Le switch est activé par défaut ;
+sa position droite indique le placement automatique. Le bouton Commencer la partie ouvre directement
+le combat après génération des deux flottes. Aucun panneau de placement manuel n'est affiché.
+
+2.5.2 Menu Configuration — placement manuel
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |                                                                                                            |
+    |                            +--------------------------------------------------+                            |
+    |                            |                  Configuration                   |                            |
+    |                            |                                                  |                            |
+    |                            |              Taille de la grille :               |                            |
+    |                            |                   +----------+                   |                            |
+    |                            |                   |   10  ^  |                   |                            |
+    |                            |                   |       v  |                   |                            |
+    |                            |                   +----------+                   |                            |
+    |                            |                                                  |                            |
+    |                            |           [o   ] Placement automatique           |                            |
+    |                            |                                                  |                            |
+    |                            |             [ Commencer la partie ]              |                            |
+    |                            +--------------------------------------------------+                            |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+La désactivation du switch déplace son indicateur vers la gauche. Le bouton Commencer la partie
+ouvre alors la phase de placement, avant le combat. Les réglages sont conservés dans localStorage.
+Une grille de taille 1 est traitée automatiquement indépendamment de la position du switch.
+
+2.5.3 Écran de placement manuel — aperçu valide
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [ ] [+] [+] [+] [+] [+] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |+----------------------------+  +---------------------------------------------------+  +-------------------+|
+    ||     4 bateaux restants     |  |    Placez bateau 1 (taille 5) - R pour pivoter    |  |  Nouvelle partie  ||
+    ||    1 bateau de 5 cases     |  +---------------------------------------------------+  +-------------------+|
+    |                                       |    2 bateaux de 4 cases    |                                       |
+    |                                       |    1 bateau de 3 cases     |                                       |
+    |                                       +----------------------------+                                       |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Les deux grilles sont visibles, mais seule la grille du joueur accepte le placement.
+Le panneau rouge des bateaux restants indique les quantités par longueur. Les cellules [+] sont
+l'aperçu du bateau, affiché au survol avec une bordure en pointillés. Clic pour placer le bateau ;
+R pour pivoter. Après chaque placement réussi, le titre et la liste du panneau sont recalculés.
+
+2.5.4 Écran de placement manuel — position invalide
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [ ] [B] [B] [B] [!] [!] [!] [!] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |+----------------------------+  +---------------------------------------------------+  +-------------------+|
+    ||     3 bateaux restants     |  |                Position invalide !                |  |  Nouvelle partie  ||
+    ||    2 bateaux de 4 cases    |  +---------------------------------------------------+  +-------------------+|
+    |                                       |    1 bateau de 3 cases     |                                       |
+    |                                       +----------------------------+                                       |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Le premier bateau est déjà posé. Le survol du deuxième bateau à cet emplacement provoque un
+chevauchement : les cellules de l'aperçu sont signalées en rouge. Le message Position invalide !
+apparaît uniquement si le joueur clique sur cette position. Le bateau n'est pas ajouté.
+Le joueur doit changer la position ou l'orientation. Le dernier placement valide démarre le combat.
+
+2.5.5 Écran de combat — début de partie
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [ ] [B] [B] [B] [B] [B] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [B] [B] [B] [B] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [B] [B] [B] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |         Tirez sur la grille adverse !          |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+La flotte du joueur est visible ; celle de l'IA est masquée, sauf en mode triche.
+Le panneau des bateaux restants est masqué. La grille du joueur est non interactive ;
+les cases adverses non jouées sont cliquables. Le joueur joue le premier tir.
+
+2.5.6 Écran de combat — tirs, impacts et attente du tour IA
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [o] [T] [B] [B] [B] [B] [ ] [ ] [ ] [ ]   |  |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [T] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [B] [B] [B] [B] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [T] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [B] [B] [B] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [C] [C] [C] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |                    Touche !                    |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Le panneau de statut indique le résultat du dernier tir. Les tirs dans l'eau, les impacts et les
+naufrages restent visibles avec leurs couleurs respectives. Pendant le délai de réponse IA, les
+cases adverses ne permettent aucun nouveau tir ; après la réponse, elles redeviennent disponibles.
+Les cases déjà jouées restent exclues des effets de survol.
+L'illustration représente un tir qui vient de toucher un bateau. L'affichage réel n'ajoute pas
+de texte « tour IA » : le message du tir joueur reste affiché jusqu'au résultat de l'IA.
+
+2.5.7 Écran de combat — mode triche
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [o] [T] [B] [B] [B] [B] [ ] [ ] [ ] [ ]   |  |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [T] [B] [B] [B] [B] [ ] [ ] [ ]   |       |
+    |       |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [B] [B] [B] [B] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [B] [T] [B] [B] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [B] [B] [B] [ ]   |  |  [ ] [B] [ ] [ ] [ ] [ ] [C] [C] [C] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |                    IA: Rate                    |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Dans cette variante, les bateaux intacts de l'IA sont également visibles, car server.js renvoie
+triche: true. Les règles de combat, les restrictions de clic et la stratégie IA ne changent pas.
+Le mode triche est une configuration serveur et non un menu supplémentaire.
+
+2.5.8 Écran de fin — modale de victoire
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [o] [T] [B] [B] [B] [B] [ ] [ ] [ ] [ ]   |  |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [C] [C] [C] [C] [C] [ ] [ ] [ ]   |       |
+    |       |  [o] [ ] [ ] [ ] [ ] [ ] [ ] +------------------------------+[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [B] [B] [B] [B] |                         [ x ]|[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] |                              |[ ] [C] [C] [C] [C] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] |            Gagné             |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] |                              |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] |            [ OK ]            |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [B] |                              |[ ] [ ] [ ] [C] [C] [C] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] +------------------------------+[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |                    Coule !                     |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+La modale Gagné s'affiche au centre de l'écran lorsque le dernier bateau adverse est coulé.
+Le titre et le bouton OK sont verts. L'arrière-plan conserve les grilles
+terminées et le panneau de statut ; la superposition intercepte les clics.
+OK ou Entrée relance une partie avec la configuration active. La croix ou Échap ferme uniquement
+la modale ; Nouvelle partie permet alors de retourner au menu.
+
+2.5.9 Écran de fin — modale de défaite
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [o] [C] [C] [C] [C] [C] [ ] [ ] [ ] [ ]   |  |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [T] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [o] [ ] [ ] [ ] [ ] [ ] [ ] +------------------------------+[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [C] [C] [C] [C] |                         [ x ]|[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] |                              |[ ] [ ] [T] [ ] [ ] [ ] [ ]   |       |
+    |       |  [C] [ ] [ ] [ ] [ ] [ ] [ ] |            Perdu             |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [C] [ ] [ ] [ ] [ ] [ ] [ ] |                              |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [C] [ ] [ ] [ ] [ ] [ ] [ ] |            [ OK ]            |[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [C] [ ] [ ] [ ] [ ] [ ] [C] |                              |[ ] [ ] [ ] [C] [C] [C] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] +------------------------------+[ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |                  IA: Coule !                   |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+La modale Perdu apparaît après la destruction complète de la flotte du joueur.
+Le titre et le bouton OK sont rouges. Les actions de fermeture et de relance sont identiques
+à celles de la victoire. Fermer la modale ne réactive pas les tirs ; la partie est terminée.
+
+2.5.10 Écran de fin — modale fermée
+
+    +------------------------------------------------------------------------------------------------------------+
+    |                                              Bataille Navale                                               |
+    |                                                                                                            |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |       |                Votre flotte                |  |               Flotte adverse               |       |
+    |       |                                            |  |                                            |       |
+    |       |  [o] [T] [B] [B] [B] [B] [ ] [ ] [ ] [ ]   |  |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [C] [C] [C] [C] [C] [ ] [ ] [ ]   |       |
+    |       |  [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [o] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [B] [B] [B] [B] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [C] [C] [C] [C] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [C] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [C] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [C] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       |  [B] [ ] [ ] [ ] [ ] [ ] [B] [B] [B] [ ]   |  |  [ ] [C] [ ] [ ] [ ] [ ] [C] [C] [C] [ ]   |       |
+    |       |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |  |  [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ] [ ]   |       |
+    |       +--------------------------------------------+  +--------------------------------------------+       |
+    |                                                                                                            |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                 |                    Coule !                     |  |  Nouvelle partie   |                 |
+    |                 +------------------------------------------------+  +--------------------+                 |
+    |                                                                                                            |
+    |                                         Bataille Navale Web - 2025                                         |
+    +------------------------------------------------------------------------------------------------------------+
+
+Commentaire :
+Après fermeture de la modale par la croix ou Échap, le résultat de la partie reste visible sur
+les grilles. Aucune case ne permet de nouveau tir. Le bouton Nouvelle partie reste accessible
+pour ouvrir la configuration et commencer une autre partie. Il n'y a pas d'écran de score distinct.
+
+2.6 Disposition et règles de disponibilité des composants
+--------------------------------------------------------------------------------
+
+Les deux grilles sont disposées côte à côte dans un conteneur flex sans retour à la ligne.
+Leur dimension est calculée au lancement en fonction de la largeur de l'écran ; chaque case
+mesure de 10 à 60 px et l'espace entre deux cases est de 4 px. Il n'existe pas de disposition
+verticale mobile spécifique ; les dimensions élevées peuvent dépasser la largeur visible de l'écran.
+
++---------------------+---------+---------------+----------------+------------------+------------------------+
+| État                | Menu    | Grille joueur | Grille adverse | Panneau restants | Modale                 |
++---------------------+---------+---------------+----------------+------------------+------------------------+
+| Configuration       | Visible | Masquée       | Masquée        | Masqué           | Non                    |
+| Placement manuel    | Masqué  | Placement     | Non cliquable  | Visible          | Non                    |
+| Combat - joueur     | Masqué  | Lecture       | Tir disponible | Masqué           | Non                    |
+| Combat - attente IA | Masqué  | Lecture       | Non disponible | Masqué           | Non                    |
+| Partie finie        | Masqué  | Lecture       | Non disponible | Masqué           | Gagné / Perdu          |
+| Modale fermée       | Masqué  | Lecture       | Non disponible | Masqué           | Non                    |
++---------------------+---------+---------------+----------------+------------------+------------------------+
+
+Les commandes de navigation, la visibilité et les états des grilles sont pilotés par app.js.
+Le passage d'un écran à l'autre n'effectue ni navigation vers un autre document, ni rechargement de page.
 
 3. STRUCTURES DE DONNEES — DIAGRAMMES DE CLASSES ET OBJETS JSON
 ================================================================================
@@ -157,19 +605,21 @@ encadrés décrivent les types effectifs des objets utilisés ; ce ne sont pas d
 3.1 Valeurs de la grille
 --------------------------------------------------------------------------------
 
-+-----------------------+---------+-------------------------------------------------------------------------+
-| Constante             | Valeur  | Signification                                                           |
-+-----------------------+---------+-------------------------------------------------------------------------+
-| ETAT_VIDE             | -1      | Case vide et jamais visée                                               |
-| ETAT_EAU              | 0       | Tir manqué, enregistré                                                  |
-| ETAT_TOUCHE           | 1       | Case d'un bateau touché non coulé                                       |
-| ETAT_COULE            | 2       | Case d'un bateau coulé                                                  |
-| ETAT_BATEAU           | "B"     | Case de bateau non touchée                                              |
-+-----------------------+---------+-------------------------------------------------------------------------+
++-------------+--------+-------------------------------------------------------------------------------------+
+| Constante   | Valeur | Signification                                                                       |
++-------------+--------+-------------------------------------------------------------------------------------+
+| ETAT_VIDE   | -1     | Case vide et jamais visée                                                           |
+| ETAT_EAU    | 0      | Tir manqué, enregistré                                                              |
+| ETAT_TOUCHE | 1      | Case d'un bateau touché non coulé                                                   |
+| ETAT_COULE  | 2      | Case d'un bateau coulé                                                              |
+| ETAT_BATEAU | "B"    | Case de bateau non touchée                                                          |
++-------------+--------+-------------------------------------------------------------------------------------+
 
 Une grille est un tableau de tailleGrille lignes, chacune constituée de tailleGrille valeurs. Les
 coordonnées sont indexées à partir de zéro. Un bateau contient une liste de cases contiguës et un indicateur
 coule. La liste de cases associe la flotte à la matrice, sans identifiant de bateau supplémentaire.
+tailleCase mémorise la dimension graphique calculée. Les dernières coordonnées survolées servent
+à recalculer l'aperçu lors de la rotation d'un bateau.
 
 Exemple de structure représentant un bateau horizontal de deux cases :
 
@@ -191,8 +641,11 @@ Clé de stockage : bataille_navale (localStorage). Seules les préférences sont
         "placementAutomatique": true
     }
 
-La sauvegarde lit l'objet existant et réécrit les deux propriétés gérées par le jeu, en conservant
-les autres clés. Le modèle d'une partie, ses tirs et les impacts IA ne sont pas sauvegardés.
+Les événements change du champ numérique et de l'interrupteur déclenchent la sauvegarde. La sauvegarde
+lit l'objet existant et écrit les deux propriétés gérées par le jeu, en conservant les autres clés.
+La dimension est bornée au lancement d'une partie. Le modèle, les tirs et la mémoire IA restent en
+mémoire vive ; un rechargement du document revient à l'écran de configuration.
+La lecture initiale utilise JSON.parse : un JSON de préférences invalide n'est pas traité à ce stade.
 
 Configuration HTTP, retournée par GET /api/config :
 
@@ -258,8 +711,28 @@ systématiquement le parcours depuis la première case.
                    +-------------------------+
 
 Le placement automatique tire une orientation et une position aléatoire, puis vérifie les bornes et
-l'absence de chevauchement. Le placement manuel affiche l'aperçu valide ou invalide et actualise l'inventaire
-des bateaux restants. Les bateaux peuvent se toucher sans se superposer.
+l'absence de chevauchement. Les tentatives se répètent jusqu'à obtention d'une position valide.
+Le placement manuel affiche l'aperçu valide ou invalide et actualise l'inventaire des bateaux restants.
+Les bateaux peuvent se toucher sans se superposer. La flotte adverse est toujours placée automatiquement.
+
+Calcul de la flotte (sauf grille de taille 1) :
+
+    surface           = N * N
+    budget            = Math.round(surface * 0.17)
+    longueurMin       = 2
+    longueurMax       = Math.max(2, Math.floor(N / 2))
+    longueurMoyenne   = (longueurMin + longueurMax) / 2
+    nombreCible       = Math.max(1, Math.round(budget / longueurMoyenne))
+
+L'algorithme parcourt nombreCible indices et interpole la longueur entre longueurMax et longueurMin
+selon le ratio 1 - index / nombreCible. La longueur arrondie est bornée puis limitée par le budget restant.
+Une longueur est ajoutée si elle est supérieure ou égale à 2 et que le budget restant la permet.
+Si aucune longueur n'est retenue, un bateau de longueur 2 est ajouté. Pour N = 1, le jeu utilise
+directement un seul bateau d'une case par camp. Pour N = 10, la flotte couvre 16 cases (5 + 4 + 4 + 3).
+
+Le placement aléatoire choisit les coordonnées par Math.floor(Math.random() * maximum). Dans l'axe du
+bateau, le maximum est N - longueur ; la dernière position d'origine valide n'est donc pas tirée
+lorsque N - longueur est strictement positif. Il n'existe pas de plafond du nombre de tentatives.
 
 4.2 Combat, alternance et fin de partie
 --------------------------------------------------------------------------------
@@ -346,7 +819,7 @@ la modale sans relancer. Nouvelle partie revient au menu et annule une réponse 
                       | Tir puis mémoire |
                       +------------------+
 
-Chaque rayon traverse uniquement les impacts TOUCHE contigus. La case suivante est candidat si elle
+Chaque rayon traverse uniquement les impacts TOUCHE contigus. La case suivante est candidate si elle
 est encore non visée et dans la grille. Le score est le nombre d'impacts alignés des deux côtés.
 L'égalité respecte l'ordre droite, bas, gauche, haut. Au naufrage, les impacts qui ne sont plus TOUCHE
 sont retirés ; les autres restent mémorisés. Le choix de la case ne distingue pas BATEAU de VIDE.
@@ -357,24 +830,27 @@ sont retirés ; les autres restent mémorisés. Le choix de la case ne distingue
 5.1 Chargement du jeu et configuration
 --------------------------------------------------------------------------------
 
-    +---------+       +--------------+      +------------+      +---------------------+
-    | Client  |       | server.js    |      | app.js     |      | localStorage        |
-    +----+----+       +------+-------+      +-----+------+      +----------+----------+
-         | GET /            |                       |                      |
-         +----------------->|                       |                      |
-         |<-----------------+ index.html            |                      |
-         | GET /styles.css, /app.js, /favicon.ico   |                      |
-         +----------------->|                       |                      |
-         |<-----------------+ ressources statiques  |                      |
-         | DOMContentLoaded                         |                      |
-         +----------------------------------------->|                      |
-         |                    GET /api/config       |                      |
-         |                  |<----------------------+                      |
-         |                  +---------------------->| JSON triche          |
-         |                                          | lire préférences     |
-         |                                          +--------------------->|
-         |                                          |<---------------------+
-         |<-----------------------------------------+ menu et écouteurs    |
+    +-----------------+        +------------------+        +----------------+        +----------------+
+    | Navigateur      |        | server.js        |        | app.js         |        | localStorage   |
+    +--------+--------+        +--------+---------+        +-------+--------+        +-------+--------+
+             | GET /                    |                          |                         |
+             +------------------------->|                          |                         |
+             |<-------------------------+ index.html               |                         |
+             | GET /styles.css, /app.js, /favicon.ico               |                         |
+             +------------------------->|                          |                         |
+             |<-------------------------+ fichiers statiques       |                         |
+             | DOMContentLoaded                                   |                         |
+             +--------------------------------------------------->|                         |
+             |                          | GET /api/config          |                         |
+             |                          |<-------------------------+                         |
+             |                          |                          | lire préférences       |
+             |                          |                          +------------------------>|
+             |                          |                          |<------------------------+
+             |<---------------------------------------------------+ écouteurs et focus      |
+             |                          | JSON triche              |                         |
+             |                          +------------------------->|                         |
+             |                          |                          | appliquerConfig        |
+             |<---------------------------------------------------+ visibilité adverse      |
 
 La requête de configuration est asynchrone. Les préférences et les écouteurs sont initialisés sans
 attendre sa réponse. En cas d'échec de cette requête, l'erreur est journalisée ; le mode triche reste
@@ -408,30 +884,37 @@ désactivé par défaut.
          |               | vérifier la fin et libérer le tour                           |
 
 Si le joueur gagne lors de son propre tir, l'IA ne répond pas. Une nouvelle partie ou le retour au menu
-annule le rappel asynchrone. La durée totale réelle est journalisée avec performance.now().
+annule le rappel asynchrone. Le résultat IA et sa mémoire sont calculés immédiatement ; seul leur
+affichage attend la fin de l'éventuel délai restant. Le délai cible de 100 ms commence au tir valide
+du joueur. Si le temps de calcul atteint ou dépasse 100 ms, la réponse est affichée immédiatement.
+La durée totale réelle et la durée du calcul IA sont journalisées avec performance.now().
 
 6. API REST — ROUTES GET ET POST
 ================================================================================
 
-+----------+--------------------+-------------------------+-----------------------------------------------+
-| Méthode  | Route              | Réponse                 | Fonction                                       |
-+----------+--------------------+-------------------------+-----------------------------------------------+
-| GET      | /                  | HTML UTF-8             | Sert assets/index.html.                         |
-| GET      | /index.html        | HTML UTF-8             | Document principal.                             |
-| GET      | /styles.css        | CSS UTF-8              | Présentation et animations.                     |
-| GET      | /app.js            | JavaScript UTF-8       | Logique cliente.                                |
-| GET      | /favicon.ico       | Octet-stream           | Icône ; type générique du serveur existant.      |
-| GET      | /api/config        | JSON {"triche":bool}   | Configuration du mode triche.                   |
-| POST     | Aucune route dédiée| Non applicable         | Aucun transfert de coup ni sauvegarde serveur.  |
-+----------+--------------------+-------------------------+-----------------------------------------------+
++---------+---------------------+----------------------+-----------------------------------------------------+
+| Méthode | Route               | Réponse              | Fonction                                            |
++---------+---------------------+----------------------+-----------------------------------------------------+
+| GET     | /                   | HTML UTF-8           | Sert assets/index.html.                             |
+| GET     | /index.html         | HTML UTF-8           | Document principal.                                 |
+| GET     | /styles.css         | CSS UTF-8            | Présentation et animations.                         |
+| GET     | /app.js             | JavaScript UTF-8     | Logique cliente.                                    |
+| GET     | /favicon.ico        | Octet-stream         | Icône ; type générique du serveur.                  |
+| GET     | /api/config         | JSON {"triche":bool} | Configuration du mode triche.                       |
+| POST    | Aucune route dédiée | Non applicable       | Aucun transfert de coup ni sauvegarde serveur.      |
++---------+---------------------+----------------------+-----------------------------------------------------+
 
 Les routes statiques sont résolues dans le dossier assets/ par le serveur. Une ressource inexistante
-renvoie 404, une erreur de lecture 500. Le code historique du serveur route principalement selon
-l'URL et ne filtre pas explicitement les méthodes ; aucune API POST de jeu n'est implémentée.
+renvoie 404, une erreur de lecture 500. 
+Le serveur sélectionne le traitement d'après l'URL brute ; il ne filtre pas explicitement les méthodes.
+Aucune API POST de jeu n'est implémentée.
 L'option --triche du serveur rend les bateaux ennemis visibles pour le débogage.
 
-Le serveur existant est destiné au développement local : la résolution des chemins et le contrôle
-des méthodes ne constituent pas une politique de sécurité complète. Le présent lot ne modifie pas server.js.
+Le serveur est destiné à un usage local. Il n'implémente ni authentification, ni HTTPS, ni contrôle
+explicite de confinement des chemins dans assets/. L'adresse d'écoute n'est pas limitée par un
+paramètre à l'interface de bouclage ; l'accès depuis d'autres machines dépend du réseau et du pare-feu.
+Le port 4511 est une constante. Une erreur de port occupé provoque un message et l'arrêt du processus.
+Les options -h et --help affichent l'aide ; --triche active le paramètre de visibilité adverse.
 
 7. FLUX DE DONNEES
 ================================================================================
@@ -468,10 +951,19 @@ Un tir dans l'eau ou touché transmet une coordonnée. Un naufrage transmet les 
 cases du bateau nouvellement coulé. Les cellules des autres bateaux ne sont pas modifiées. L'aperçu de
 placement est un état visuel distinct des états de tir.
 
-7.2 Contrôle de version
+7.2 Disponibilité des interactions et survol
 --------------------------------------------------------------------------------
 
-app.js inclus : version Web IA 100 ms, avec titres de sections fonctionnels corrigés, sans changement
-du comportement depuis app(7).js. Syntaxe Node.js vérifiée. Le script d'audit officiel 36 vérifie les
-fonctions, Javadoc, sections et largeur de ligne ; le contrôle automatique des noms cryptiques n'a pas
-pu être exécuté faute du module pyenchant. Le serveur et les ressources d'origine ne sont pas modifiés.
+La classe grille--interactive identifie les grilles sur lesquelles le joueur peut agir.
+Le placement manuel l'active sur la grille du joueur ; le combat l'active sur la grille adverse.
+Pendant l'attente de la réponse IA, ainsi qu'à la fin de partie, cette classe est absente de la
+grille adverse. Elle est rétablie dès que le joueur peut tirer de nouveau. La modification
+de la classe du conteneur ne nécessite pas de parcours ou de reconstruction des cellules.
+Le CSS exclut les cases déjà jouées (eau, touché, coulé) des effets de survol.
+Les positions invalides en placement manuel conservent uniquement l'aperçu d'erreur fonctionnel.
+
+Les boutons actifs ont un effet de survol discret sans déplacement vertical. Les cellules disponibles
+ont un éclaircissement de 6 % et un contour discret sur les appareils capables de survol.
+Les autres cellules restent fixes avec un curseur neutre. L'aperçu de placement peut signaler une
+position invalide : sa bordure rouge est un indicateur de validation et non un effet de survol.
+Les impacts utilisent une secousse horizontale de 400 ms et les naufrages une animation de 800 ms.
